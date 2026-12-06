@@ -1,19 +1,26 @@
+# required dependencies
+# apt's lock_timeout only covers opening the package cache, not the apt-get call itself.
+# Retry so parallel deployments on the same host (cloud-server, file-storage, app-signer,
+# regional-proxy, web-studio) wait for each other instead of failing on the dpkg lock.
+
 - name: make sure prerequisites are installed
   apt:
-    name: "{{ item }}"
+    name: [rsync, unzip]
     state: present
     lock_timeout: 180
   become: yes
-  with_items:
-    - rsync
-    - unzip
+  register: apt_deps_result
+  until: apt_deps_result is succeeded
+  retries: 10
+  delay: 15
 
 - name: Make sure AppArmor and UFW is not present
   apt:
-    name: "{{ item }}"
+    name: [apparmor, ufw]
     state: absent
     lock_timeout: 180
   become: yes
-  with_items:
-    - apparmor
-    - ufw
+  register: apt_remove_result
+  until: apt_remove_result is succeeded
+  retries: 10
+  delay: 15
